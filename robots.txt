@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://global-academy-qa.netlify.app/sitemap.xml
+Sitemap: https://heshamahmed1333.github.io/global-academy-qa/sitemap.xml
