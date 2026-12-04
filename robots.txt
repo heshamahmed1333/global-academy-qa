@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://global-academy-qa.netlify.app/sitemap.xml
