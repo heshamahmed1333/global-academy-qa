@@ -1,1 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة الإدارة - إنشاء حسابات المعلمين والطلاب</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f1f5f9; margin: 0; padding: 20px; color: #1e293b; }
+    .box { max-width: 720px; margin: 30px auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.07); }
+    h2 { margin-top: 0; color: #0f172a; }
+    input, select, button { width: 100%; padding: 11px; margin: 8px 0; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+    button { background: #10b981; color: #fff; border: none; font-weight: bold; cursor: pointer; }
+    button:hover { background: #059669; }
+    .btn-logout { background: #64748b; width: auto; padding: 8px 16px; float: left; }
+    .hidden { display: none; }
+    .msg { margin-top: 10px; font-size: 14px; font-weight: bold; }
+    .error { color: #dc2626; }
+    .success { color: #059669; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 10px; text-align: right; font-size: 14px; }
+    th { background: #f8fafc; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; color: #fff; }
+    .admin { background: #7c3aed; }
+    .teacher { background: #0284c7; }
+    .student { background: #16a34a; }
+  </style>
+</head>
+<body>
 
+  <div class="box">
+    <!-- شاشة تسجيل الدخول (فارغة تماماً من أي بيانات) -->
+    <div id="login-view">
+      <h2>تسجيل دخول الإدارة</h2>
+      <form id="login-form" autocomplete="off">
+        <input type="email" id="login-email" placeholder="البريد الإلكتروني" required />
+        <input type="password" id="login-password" placeholder="كلمة المرور" required />
+        <button type="submit">تسجيل الدخول</button>
+      </form>
+      <div id="login-msg" class="msg error"></div>
+    </div>
+
+    <!-- لوحة الإدارة (لا تظهر إلا لمن صفته admin في قاعدة البيانات) -->
+    <div id="admin-view" class="hidden">
+      <button id="logout-btn" class="btn-logout">تسجيل الخروج</button>
+      <h2>إنشاء حساب جديد (معلم / طالب)</h2>
+
+      <form id="create-user-form">
+        <input type="text" id="new-name" placeholder="الاسم الكامل (مثال: أ. محمد أحمد)" required />
+        <input type="email" id="new-email" placeholder="البريد الإلكتروني للحساب الجديد" required />
+        <input type="text" id="new-password" placeholder="كلمة المرور (6 أحرف على الأقل)" required />
+        <select id="new-role">
+          <option value="teacher">معلم (Teacher)</option>
+          <option value="student">طالب (Student)</option>
+        </select>
+        <button type="submit">إنشاء الحساب الآن</button>
+      </form>
+      <div id="create-msg" class="msg"></div>
+
+      <hr style="margin: 25px 0; border: 0; border-top: 1px solid #e2e8f0;" />
+      <h2>الحسابات المسجلة</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>الاسم</th>
+            <th>البريد الإلكتروني</th>
+            <th>الصلاحية</th>
+          </tr>
+        </thead>
+        <tbody id="users-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const loginView = document.getElementById('login-view');
+    const adminView = document.getElementById('admin-view');
+    const loginMsg = document.getElementById('login-msg');
+    const createMsg = document.getElementById('create-msg');
+
+    // التحقق من الجلسة والصلاحية من قاعدة البيانات
+    async function verifyAdminAccess() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        loginView.classList.remove('hidden');
+        adminView.classList.add('hidden');
+        return;
+      }
+
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', session.user.id)
+        .single();
+
+      if (error || profile?.role !== 'admin') {
+        await supabase.auth.signOut();
+        loginMsg.textContent = 'عفواً، هذا الحساب لا يملك صلاحيات الإدارة.';
+        loginView.classList.remove('hidden');
+        adminView.classList.add('hidden');
+        return;
+      }
+
+      loginView.classList.add('hidden');
+      adminView.classList.remove('hidden');
+      loadUsers();
+    }
+
+    // تسجيل الدخول
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginMsg.textContent = '';
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        loginMsg.textContent = 'بيانات الدخول غير صحيحة: ' + error.message;
+      } else {
+        verifyAdminAccess();
+      }
+    });
+
+    // تسجيل الخروج
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      verifyAdminAccess();
+    });
+
+    // إنشاء حساب معلم أو طالب عبر Edge Function
+    document.getElementById('create-user-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      createMsg.className = 'msg';
+      createMsg.textContent = 'جاري إنشاء الحساب...';
+
+      const full_name = document.getElementById('new-name').value.trim();
+      const email = document.getElementById('new-email').value.trim();
+      const password = document.getElementById('new-password').value;
+      const role = document.getElementById('new-role').value;
+
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        body: { full_name, email, password, role }
+      });
+
+      if (error || data?.error) {
+        createMsg.className = 'msg error';
+        createMsg.textContent = 'فشل الإنشاء: ' + (data?.error || error.message);
+      } else {
+        createMsg.className = 'msg success';
+        createMsg.textContent = 'تم إنشاء الحساب وتفعيله بنجاح!';
+        e.target.reset();
+        loadUsers();
+      }
+    });
+
+    // عرض قائمة المستخدمين
+    async function loadUsers() {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('full_name, email, role')
+        .order('role');
+
+      const tbody = document.getElementById('users-table');
+      if (error || !data) {
+        tbody.innerHTML = '<tr><td colspan="3">تعذر تحميل القائمة</td></tr>';
+        return;
+      }
+
+      const roleLabels = { admin: 'مدير', teacher: 'معلم', student: 'طالب' };
+      tbody.innerHTML = data.map(u => `
+        <tr>
+          <td>${u.full_name || '-'}</td>
+          <td>${u.email || '-'}</td>
+          <td><span class="badge ${u.role}">${roleLabels[u.role] || u.role}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    verifyAdminAccess();
+  </script>
+</body>
+</html>
