@@ -76,8 +76,112 @@
 
     const SUPABASE_URL = 'https://hmqebgiiruqhwpnkccxm.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_6ljU_5RKXOsiuQStuIgdJg_pSg-iltA';
-
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const loginView = document.getElementById('login-view');
-    const adminView
+    const adminView = document.getElementById('admin-view');
+    const loginMsg = document.getElementById('login-msg');
+    const createMsg = document.getElementById('create-msg');
+
+    // التحقق من الجلسة والصلاحية من قاعدة البيانات
+    async function verifyAdminAccess() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        loginView.classList.remove('hidden');
+        adminView.classList.add('hidden');
+        return;
+      }
+
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', session.user.id)
+        .single();
+
+      if (error || profile?.role !== 'admin') {
+        await supabase.auth.signOut();
+        loginMsg.textContent = 'عفواً، هذا الحساب لا يملك صلاحيات الإدارة.';
+        loginView.classList.remove('hidden');
+        adminView.classList.add('hidden');
+        return;
+      }
+
+      loginView.classList.add('hidden');
+      adminView.classList.remove('hidden');
+      loadUsers();
+    }
+
+    // تسجيل الدخول
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginMsg.textContent = '';
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        loginMsg.textContent = 'بيانات الدخول غير صحيحة: ' + error.message;
+      } else {
+        verifyAdminAccess();
+      }
+    });
+
+    // تسجيل الخروج
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      verifyAdminAccess();
+    });
+
+    // إنشاء حساب معلم أو طالب عبر Edge Function
+    document.getElementById('create-user-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      createMsg.className = 'msg';
+      createMsg.textContent = 'جاري إنشاء الحساب...';
+
+      const full_name = document.getElementById('new-name').value.trim();
+      const email = document.getElementById('new-email').value.trim();
+      const password = document.getElementById('new-password').value;
+      const role = document.getElementById('new-role').value;
+
+      const { data, error } = await supabase.functions.invoke('create-user', {
+        body: { full_name, email, password, role }
+      });
+
+      if (error || data?.error) {
+        createMsg.className = 'msg error';
+        createMsg.textContent = 'فشل الإنشاء: ' + (data?.error || error.message);
+      } else {
+        createMsg.className = 'msg success';
+        createMsg.textContent = 'تم إنشاء الحساب وتفعيله بنجاح!';
+        e.target.reset();
+        loadUsers();
+      }
+    });
+
+    // عرض قائمة المستخدمين
+    async function loadUsers() {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('full_name, email, role')
+        .order('role');
+
+      const tbody = document.getElementById('users-table');
+      if (error || !data) {
+        tbody.innerHTML = '<tr><td colspan="3">تعذر تحميل القائمة</td></tr>';
+        return;
+      }
+
+      const roleLabels = { admin: 'مدير', teacher: 'معلم', student: 'طالب' };
+      tbody.innerHTML = data.map(u => `
+        <tr>
+          <td>${u.full_name || '-'}</td>
+          <td>${u.email || '-'}</td>
+          <td><span class="badge ${u.role}">${roleLabels[u.role] || u.role}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    verifyAdminAccess();
+  </script>
+</body>
+</html>
