@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تسجيل الدخول | بوابة جلوبال أكاديمي قطر</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --navy-dark: #0A192F;
+      --navy: #112240;
+      --qatar-maroon: #7A1C3D;
+      --gold: #D4AF37;
+      --white: #FFFFFF;
+      --text-main: #1E293B;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 65%, #162E52 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      color: var(--text-main);
+    }
+    .auth-card {
+      background: var(--white);
+      width: 100%;
+      max-width: 440px;
+      border-radius: 22px;
+      padding: 32px 26px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.35);
+      border-top: 5px solid var(--gold);
+    }
+    .brand { text-align: center; margin-bottom: 24px; }
+    .brand-badge {
+      width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--navy), var(--qatar-maroon));
+      border: 2px solid var(--gold);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--gold); font-weight: 900; font-size: 1.25rem;
+    }
+    .brand h1 { font-size: 1.35rem; font-weight: 900; color: var(--navy-dark); }
+    .brand p { font-size: 0.9rem; color: var(--text-muted); margin-top: 4px; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-weight: 700; font-size: 0.92rem; color: var(--navy-dark); margin-bottom: 6px; }
+    input {
+      width: 100%; min-height: 48px; padding: 12px 14px;
+      border: 1.5px solid var(--border); border-radius: 12px;
+      font-family: inherit; font-size: 16px; background: #F8FAFC;
+    }
+    input:focus { outline: none; border-color: var(--gold); background: var(--white); }
+    .btn {
+      width: 100%; min-height: 50px; border: none; border-radius: 13px;
+      background: linear-gradient(135deg, var(--gold), #E5C158);
+      color: var(--navy-dark); font-family: inherit; font-weight: 800; font-size: 1.02rem;
+      cursor: pointer; margin-top: 6px; box-shadow: 0 8px 20px rgba(212, 175, 55, 0.35);
+    }
+    .btn:disabled { opacity: 0.65; cursor: not-allowed; }
+    .alert {
+      display: none; padding: 12px 14px; border-radius: 11px;
+      font-size: 0.9rem; font-weight: 700; margin-bottom: 16px;
+    }
+    .alert.error { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+    .alert.info { background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
+    .back-link {
+      display: block; text-align: center; margin-top: 18px;
+      color: var(--text-muted); font-size: 0.9rem; font-weight: 700; text-decoration: none;
+    }
+    .back-link:hover { color: var(--navy-dark); }
+  </style>
+</head>
+<body>
+  <div class="auth-card">
+    <div class="brand">
+      <div class="brand-badge">GA</div>
+      <h1>بوابة جلوبال أكاديمي</h1>
+      <p>دخول الطلاب • أولياء الأمور • المعلمين • الإدارة</p>
+    </div>
+
+    <div id="alertBox" class="alert error"></div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="email">البريد الإلكتروني</label>
+        <input type="email" id="email" placeholder="example@globalacademy.qa" required />
+      </div>
+
+      <div class="form-group">
+        <label for="password">كلمة المرور</label>
+        <input type="password" id="password" placeholder="••••••••" required />
+      </div>
+
+      <button type="submit" id="loginBtn" class="btn">🔐 تسجيل الدخول للمنصة</button>
+    </form>
+
+    <a href="index.html" class="back-link">← العودة إلى الصفحة الرئيسية</a>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    const alertBox = document.getElementById("alertBox");
+    const loginBtn = document.getElementById("loginBtn");
+
+    function showAlert(msg, type = "error") {
+      alertBox.textContent = msg;
+      alertBox.className = "alert " + type;
+      alertBox.style.display = "block";
+    }
+
+    function redirectByRole(role) {
+      if (role === "student") {
+        window.location.href = "portal.html";
+      } else if (role === "teacher" || role === "admin") {
+        window.location.href = "dashboard.html";
+      } else {
+        showAlert("تم تسجيل الدخول ولكن لم يتم تحديد صلاحية الحساب بعد. تواصل مع إدارة الأكاديمية.", "info");
+      }
+    }
+
+    (async function checkSession() {
+      const { user, profile } = await getCurrentUserAndProfile();
+      if (user && profile) {
+        redirectByRole(profile.role);
+      }
+    })();
+
+    document.getElementById("loginForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      alertBox.style.display = "none";
+      loginBtn.disabled = true;
+      loginBtn.textContent = "جاري التحقق من البيانات...";
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        showAlert("بيانات الدخول غير صحيحة: " + error.message);
+        loginBtn.disabled = false;
+        loginBtn.textContent = "🔐 تسجيل الدخول للمنصة";
+        return;
+      }
+
+      const { profile } = await getCurrentUserAndProfile();
+      if (!profile) {
+        showAlert("لم يتم العثور على ملف شخصي لهذا الحساب في جدول profiles.", "info");
+        loginBtn.disabled = false;
+        loginBtn.textContent = "🔐 تسجيل الدخول للمنصة";
+        return;
+      }
+
+      redirectByRole(profile.role);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://heshamahmed1333.github.io/global-academy-qa/sitemap.xml

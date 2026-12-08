@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة المعلم والإدارة | جلوبال أكاديمي قطر</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --navy-dark: #0A192F;
+      --navy: #112240;
+      --qatar-maroon: #7A1C3D;
+      --gold: #D4AF37;
+      --bg-light: #F8FAFC;
+      --white: #FFFFFF;
+      --text-main: #1E293B;
+      --text-muted: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Cairo', sans-serif; background: var(--bg-light); color: var(--text-main); line-height: 1.7; }
+    header {
+      background: var(--navy-dark); color: var(--white); padding: 14px 20px;
+      border-bottom: 2px solid var(--gold); display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .container { max-width: 1180px; margin: 26px auto; padding: 0 18px; }
+    .role-banner {
+      background: linear-gradient(135deg, var(--navy-dark), var(--navy)); color: var(--white);
+      padding: 20px 24px; border-radius: 16px; margin-bottom: 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .card {
+      background: var(--white); border-radius: 16px; padding: 22px;
+      border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(10, 25, 47, 0.05);
+      margin-bottom: 24px;
+    }
+    .card h3 { font-size: 1.2rem; font-weight: 900; color: var(--navy-dark); margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    th { background: #F1F5F9; color: var(--navy-dark); font-weight: 800; }
+    .table-wrap { overflow-x: auto; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    label { display: block; font-weight: 700; font-size: 0.88rem; margin-bottom: 5px; color: var(--navy-dark); }
+    input, select, textarea {
+      width: 100%; min-height: 44px; padding: 10px 12px; border: 1.5px solid var(--border);
+      border-radius: 10px; font-family: inherit; font-size: 15px; background: #F8FAFC;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 42px; padding: 8px 16px; border-radius: 10px; font-family: inherit;
+      font-weight: 700; font-size: 0.9rem; border: none; cursor: pointer; text-decoration: none;
+    }
+    .btn-gold { background: var(--gold); color: var(--navy-dark); }
+    .btn-navy { background: var(--navy-dark); color: var(--white); }
+    .btn-maroon { background: var(--qatar-maroon); color: var(--white); }
+    .btn-zoom { background: #2563EB; color: var(--white); }
+    .privacy-badge {
+      background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0;
+      padding: 10px 14px; border-radius: 10px; font-size: 0.88rem; font-weight: 700; margin-bottom: 16px;
+    }
+    .cred-box {
+      display: none; margin-top: 14px; background: #EFF6FF; border: 1.5px solid #93C5FD;
+      border-radius: 12px; padding: 14px; color: #1E3A8A; font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <strong style="font-size:1.1rem;">جلوبال أكاديمي قطر</strong>
+      <span style="color:var(--gold); font-size:0.85rem; margin-right:8px;">| لوحة التحكم الأكاديمية</span>
+    </div>
+    <div style="display:flex; gap:10px;">
+      <a href="index.html" class="btn" style="background:rgba(255,255,255,0.12); color:#fff;">الموقع الرئيسي</a>
+      <button onclick="logoutUser()" class="btn btn-gold">تسجيل الخروج</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="role-banner">
+      <div>
+        <h2 id="userTitle" style="color:var(--gold);">مرحبًا بك</h2>
+        <p id="roleSubtitle" style="color:#CBD5E1; font-size:0.92rem;">جاري التحقق من الصلاحيات...</p>
+      </div>
+    </div>
+
+    <!-- Admin-only Section -->
+    <div id="adminSection" style="display:none;">
+      <!-- 1. Create New Student / Teacher Account directly from Dashboard -->
+      <div class="card">
+        <h3>👤 الخطوة 1 (للإدارة): إنشاء حساب جديد (طالب أو معلم)</h3>
+        <form id="createAccountForm">
+          <div class="form-grid">
+            <div>
+              <label>نوع الحساب *</label>
+              <select id="newRole" required>
+                <option value="student">طالب / ولي أمر (Student)</option>
+                <option value="teacher">معلم (Teacher)</option>
+                <option value="admin">مدير أكاديمية (Admin)</option>
+              </select>
+            </div>
+            <div>
+              <label>الاسم الكامل *</label>
+              <input type="text" id="newFullName" placeholder="مثال: الطالب يوسف الكواري / أ. أحمد" required />
+            </div>
+            <div>
+              <label>الصف الدراسي (للطلاب)</label>
+              <input type="text" id="newGrade" placeholder="مثال: الصف العاشر الثانوي" />
+            </div>
+            <div>
+              <label>رقم الواتساب (يُحفظ للإدارة فقط)</label>
+              <input type="tel" id="newPhone" placeholder="مثال: +97455000000" />
+            </div>
+            <div>
+              <label>البريد الإلكتروني للدخول *</label>
+              <input type="email" id="newEmail" placeholder="yousef@globalacademy.qa" required />
+            </div>
+            <div>
+              <label>كلمة المرور (6 أحرف على الأقل) *</label>
+              <input type="text" id="newPassword" placeholder="مثال: Qa@2026" minlength="6" required />
+            </div>
+          </div>
+          <button type="submit" id="createAccBtn" class="btn btn-maroon" style="margin-top:14px;">✨ إنشاء الحساب الآن</button>
+        </form>
+        <div id="credBox" class="cred-box"></div>
+      </div>
+
+      <!-- 2. Assign Student to Teacher & Package -->
+      <div class="card">
+        <h3>👑 الخطوة 2 (للإدارة): تفعيل اشتراك وربط طالب بمعلم</h3>
+        <form id="createEnrollmentForm">
+          <div class="form-grid">
+            <div>
+              <label>اختر الطالب</label>
+              <select id="studentSelect" required></select>
+            </div>
+            <div>
+              <label>اختر المعلم</label>
+              <select id="teacherSelect" required></select>
+            </div>
+            <div>
+              <label>المادة الدراسية</label>
+              <input type="text" id="subjectInput" placeholder="مثال: الرياضيات" required />
+            </div>
+            <div>
+              <label>اسم الباقة</label>
+              <select id="packageSelect">
+                <option value="الباقة الأساسية (300 ريال - 8 حصص)">الباقة الأساسية (300 ريال - 8 حصص)</option>
+                <option value="الباقة الذهبية 3+1 (900 ريال)">الباقة الذهبية 3+1 (900 ريال)</option>
+                <option value="باقة المادتين (600 ريال)">باقة المادتين (600 ريال)</option>
+              </select>
+            </div>
+            <div>
+              <label>عدد الحصص الشهرية</label>
+              <input type="number" id="totalSessionsInput" value="8" min="1" max="40" required />
+            </div>
+            <div>
+              <label>جدول المواعيد (بتوقيت الدوحة)</label>
+              <input type="text" id="scheduleInput" placeholder="مثال: الأحد والأربعاء 5:00 م" />
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label>رابط الحصة المباشرة (Zoom / Google Meet الخاص بالأكاديمية)</label>
+              <input type="url" id="meetingUrlInput" placeholder="https://zoom.us/j/..." />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-gold" style="margin-top:14px;">➕ حفظ وتفعيل الاشتراك</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Shared Section: Active Students List (Phone numbers strictly hidden from Teachers) -->
+    <div class="card">
+      <h3>📋 قائمة الطلاب والحصص النشطة</h3>
+      <div id="privacyNotice" class="privacy-badge">
+        🔒 نظام الخصوصية مفعّل: التواصل والحصص والواجبات تتم داخل المنصة فقط وبدون مشاركة أرقام الهواتف الشخصية.
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr id="tableHeadRow">
+              <th>اسم الطالب</th>
+              <th>الصف</th>
+              <th>المادة</th>
+              <th>الحصص (المنفذة/الإجمالي)</th>
+              <th>الموعد</th>
+              <th>رابط الحصة</th>
+            </tr>
+          </thead>
+          <tbody id="studentsTableBody">
+            <tr><td colspan="6">جاري تحميل البيانات...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Teacher & Admin Section: Log Lesson, Homework & Material -->
+    <div class="card">
+      <h3>✍️ تسجيل حصة جديدة + إرسال واجب أو ملزمة للطالب</h3>
+      <form id="lessonLogForm">
+        <div class="form-grid">
+          <div>
+            <label>اختر الطالب والمادة</label>
+            <select id="logEnrollmentSelect" required></select>
+          </div>
+          <div>
+            <label>عنوان الدرس / موضوع الحصة *</label>
+            <input type="text" id="lessonTopic" placeholder="مثال: حل المعادلات التربيعية - الوحدة الثانية" required />
+          </div>
+          <div>
+            <label>رابط ملزمة PDF أو ورقة عمل (Google Drive / رابط مباشر)</label>
+            <input type="url" id="materialUrl" placeholder="https://drive.google.com/..." />
+          </div>
+          <div>
+            <label>تحديث رصيد الحصص</label>
+            <select id="incrementSession">
+              <option value="yes">نعم، خصم حصة (زيادة الحصص المنفذة +1)</option>
+              <option value="no">لا، إضافة واجب أو ملف فقط بدون خصم حصة</option>
+            </select>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label>الواجب المنزلي المطلوب من الطالب</label>
+            <textarea id="homeworkText" rows="2" placeholder="اكتب تفاصيل الواجب أو أرقام الصفحات في كتاب المنهج القطري..."></textarea>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label>ملاحظة لولي الأمر حول مستوى الطالب في الحصة (اختياري)</label>
+            <input type="text" id="teacherNote" placeholder="مثال: تفاعل ممتاز اليوم وأتقن حل مسائل الاختبار التجريبي." />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-navy" style="margin-top:14px;">📤 حفظ الحصة وإرسال الواجب لبوابة الطالب</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script>
+    let currentUser = null;
+    let currentProfile = null;
+    let activeEnrollments = [];
+
+    (async function initDashboard() {
+      const res = await getCurrentUserAndProfile();
+      currentUser = res.user;
+      currentProfile = res.profile;
+
+      if (!currentUser || !currentProfile) {
+        window.location.href = "login.html";
+        return;
+      }
+      if (currentProfile.role === "student") {
+        window.location.href = "portal.html";
+        return;
+      }
+
+      document.getElementById("userTitle").textContent = "أهلاً بك، " + currentProfile.full_name;
+      document.getElementById("roleSubtitle").textContent =
+        currentProfile.role === "admin"
+          ? "الصلاحية: مدير الأكاديمية (صلاحية كاملة)"
+          : "الصلاحية: معلم المنهج القطري (بيئة تعليمية محمية)";
+
+      if (currentProfile.role === "admin") {
+        document.getElementById("adminSection").style.display = "block";
+        document.getElementById("tableHeadRow").innerHTML = `
+          <th>اسم الطالب</th>
+          <th>رقم ولي الأمر (للإدارة فقط)</th>
+          <th>الصف</th>
+          <th>المادة</th>
+          <th>الحصص</th>
+          <th>الموعد</th>
+          <th>الحصة المباشرة</th>
+        `;
+        await loadAdminUsers();
+      }
+
+      await loadEnrollments();
+    })();
+
+    async function loadAdminUsers() {
+      const { data: profiles } = await supabaseClient.from("profiles").select("*");
+      if (!profiles) return;
+
+      const students = profiles.filter(p => p.role === "student");
+      const teachers = profiles.filter(p => p.role === "teacher" || p.role === "admin");
+
+      document.getElementById("studentSelect").innerHTML = students.length
+        ? students.map(s => `<option value="${s.id}">${s.full_name} (${s.grade || "بدون صف"})</option>`).join("")
+        : `<option value="">أنشئ حساب طالب أولًا من النموذج أعلاه</option>`;
+
+      document.getElementById("teacherSelect").innerHTML = teachers.length
+        ? teachers.map(t => `<option value="${t.id}">${t.full_name} (${t.role === "admin" ? "إدارة/معلم" : "معلم"})</option>`).join("")
+        : `<option value="">أنشئ حساب معلم أولًا</option>`;
+    }
+
+    // Admin Create Student / Teacher Account
+    document.getElementById("createAccountForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById("createAccBtn");
+      const credBox = document.getElementById("credBox");
+      btn.disabled = true;
+      btn.textContent = "جاري إنشاء الحساب...";
+      credBox.style.display = "none";
+
+      const role = document.getElementById("newRole").value;
+      const fullName = document.getElementById("newFullName").value.trim();
+      const grade = document.getElementById("newGrade").value.trim();
+      const phone = document.getElementById("newPhone").value.trim();
+      const email = document.getElementById("newEmail").value.trim();
+      const password = document.getElementById("newPassword").value;
+
+      const { data: authData, error: authErr } = await supabaseAdminCreator.auth.signUp({
+        email,
+        password
+      });
+
+      if (authErr || !authData.user) {
+        alert("تعذر إنشاء الحساب: " + (authErr ? authErr.message : "خطأ غير معروف"));
+        btn.disabled = false;
+        btn.textContent = "✨ إنشاء الحساب الآن";
+        return;
+      }
+
+      const { error: profErr } = await supabaseClient.from("profiles").insert([{
+        id: authData.user.id,
+        role: role,
+        full_name: fullName,
+        grade: grade || null,
+        phone: phone || null
+      }]);
+
+      if (profErr) {
+        alert("تم إنشاء الدخول ولكن تعذر حفظ الملف الشخصي (تأكد من تشغيل كود صلاحية الإدارة في SQL): " + profErr.message);
+        btn.disabled = false;
+        btn.textContent = "✨ إنشاء الحساب الآن";
+        return;
+      }
+
+      credBox.innerHTML = `
+        <strong>✅ تم إنشاء الحساب بنجاح! يمكنك نسخ بيانات الدخول وإرسالها للمستخدم:</strong><br/>
+        • رابط الدخول: <code>https://global-academy-qa.netlify.app/login.html</code><br/>
+        • البريد الإلكتروني: <code>${email}</code><br/>
+        • كلمة المرور: <code>${password}</code>
+      `;
+      credBox.style.display = "block";
+      e.target.reset();
+      btn.disabled = false;
+      btn.textContent = "✨ إنشاء الحساب الآن";
+      await loadAdminUsers();
+    });
+
+    async function loadEnrollments() {
+      const tbody = document.getElementById("studentsTableBody");
+      const logSelect = document.getElementById("logEnrollmentSelect");
+
+      if (currentProfile.role === "admin") {
+        const { data: enrollments } = await supabaseClient
+          .from("enrollments")
+          .select("*, student:profiles!enrollments_student_id(full_name, grade, phone)")
+          .eq("is_active", true);
+
+        activeEnrollments = (enrollments || []).map(e => ({
+          id: e.id,
+          student_name: e.student?.full_name || "طالب",
+          student_phone: e.student?.phone || "غير مسجل",
+          student_grade: e.student?.grade || "-",
+          subject: e.subject,
+          used_sessions: e.used_sessions,
+          total_sessions: e.total_sessions,
+          schedule_text: e.schedule_text || "-",
+          meeting_url: e.meeting_url || ""
+        }));
+
+        tbody.innerHTML = activeEnrollments.map(row => `
+          <tr>
+            <td><strong>${row.student_name}</strong></td>
+            <td dir="ltr">${row.student_phone}</td>
+            <td>${row.student_grade}</td>
+            <td>${row.subject}</td>
+            <td>${row.used_sessions} / ${row.total_sessions}</td>
+            <td>${row.schedule_text}</td>
+            <td>${row.meeting_url ? `<a href="${row.meeting_url}" target="_blank" class="btn btn-zoom">بدء الحصة</a>` : "غير محدد"}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="7">لا توجد اشتراكات نشطة بعد.</td></tr>`;
+      } else {
+        const { data: rows } = await supabaseClient
+          .from("teacher_students_view")
+          .select("*")
+          .eq("teacher_id", currentUser.id);
+
+        activeEnrollments = (rows || []).map(r => ({
+          id: r.enrollment_id,
+          student_name: r.student_name,
+          student_grade: r.student_grade || "-",
+          subject: r.subject,
+          used_sessions: r.used_sessions,
+          total_sessions: r.total_sessions,
+          schedule_text: r.schedule_text || "-",
+          meeting_url: r.meeting_url || ""
+        }));
+
+        tbody.innerHTML = activeEnrollments.map(row => `
+          <tr>
+            <td><strong>${row.student_name}</strong></td>
+            <td>${row.student_grade}</td>
+            <td>${row.subject}</td>
+            <td>${row.used_sessions} / ${row.total_sessions}</td>
+            <td>${row.schedule_text}</td>
+            <td>${row.meeting_url ? `<a href="${row.meeting_url}" target="_blank" class="btn btn-zoom">دخول الحصة</a>` : "بانتظار الإدارة"}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6">لا يوجد طلاب مسندون إليك حاليًا.</td></tr>`;
+      }
+
+      logSelect.innerHTML = activeEnrollments
+        .map(e => `<option value="${e.id}">${e.student_name} — ${e.subject}</option>`)
+        .join("");
+    }
+
+    document.getElementById("createEnrollmentForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const payload = {
+        student_id: document.getElementById("studentSelect").value,
+        teacher_id: document.getElementById("teacherSelect").value,
+        subject: document.getElementById("subjectInput").value.trim(),
+        package_name: document.getElementById("packageSelect").value,
+        total_sessions: parseInt(document.getElementById("totalSessionsInput").value, 10),
+        schedule_text: document.getElementById("scheduleInput").value.trim(),
+        meeting_url: document.getElementById("meetingUrlInput").value.trim()
+      };
+
+      const { error } = await supabaseClient.from("enrollments").insert([payload]);
+      if (error) {
+        alert("حدث خطأ أثناء حفظ الاشتراك: " + error.message);
+        return;
+      }
+      alert("✅ تم تفعيل الاشتراك وربط الطالب بالمعلم بنجاح!");
+      e.target.reset();
+      await loadEnrollments();
+    });
+
+    document.getElementById("lessonLogForm").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const enrollmentId = document.getElementById("logEnrollmentSelect").value;
+      const shouldIncrement = document.getElementById("incrementSession").value === "yes";
+
+      const logPayload = {
+        enrollment_id: enrollmentId,
+        topic: document.getElementById("lessonTopic").value.trim(),
+        homework_text: document.getElementById("homeworkText").value.trim(),
+        material_url: document.getElementById("materialUrl").value.trim(),
+        teacher_note: document.getElementById("teacherNote").value.trim()
+      };
+
+      const { error: logErr } = await supabaseClient.from("lesson_logs").insert([logPayload]);
+      if (logErr) {
+        alert("تعذر حفظ سجل الحصة: " + logErr.message);
+        return;
+      }
+
+      if (shouldIncrement) {
+        const target = activeEnrollments.find(item => item.id === enrollmentId);
+        if (target) {
+          await supabaseClient
+            .from("enrollments")
+            .update({ used_sessions: target.used_sessions + 1 })
+            .eq("id", enrollmentId);
+        }
+      }
+
+      alert("✅ تم تسجيل الحصة وإرسال الواجب والمذكرة لبوابة الطالب بنجاح!");
+      e.target.reset();
+      await loadEnrollments();
+    });
+  </script>
+</body>
+</html>
